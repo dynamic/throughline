@@ -1,6 +1,6 @@
 # throughline
 
-**Continuous, state-aware session memory for Claude Code, Codex CLI, OpenCode, OMP, and Hermes Agent.**
+**Continuous, state-aware session memory for Claude Code, Codex CLI, OpenCode, OMP, Pi, and Hermes Agent.**
 Captures what you *did* and what *is* - commands, file changes, decisions, live git/PR
 state - then hands it off with judgment when the session wraps. Your artifacts stay
 readable, editable, and yours.
@@ -58,7 +58,7 @@ does the full orientation pass (open PRs/issues, deep read) on demand.
 <details>
 <summary>Per-harness mechanism (click to expand)</summary>
 
-| Capture point | Claude Code / Codex CLI / OMP | OpenCode | Hermes Agent |
+| Capture point | Claude Code / Codex CLI / OMP / Pi | OpenCode | Hermes Agent |
 |---|---|---|---|
 | Session start | `SessionStart` hook | `session.created` event + `experimental.chat.system.transform` | `on_session_start` precompute, injected by `pre_llm_call` on the first turn |
 | User intent | `UserPromptSubmit` hook | `chat.message` hook | `pre_llm_call` hook |
@@ -70,7 +70,8 @@ Claude Code and Codex CLI share the identical shell hook scripts. OMP's hooks ar
 in-process TypeScript event handlers rather than subprocess hooks, but a thin shim
 (`hooks/post/throughline.ts`) registers the same five capture points against OMP's
 own event bus and shells out to the identical `hooks/*.sh` scripts underneath, so
-there is nothing to keep in sync. OpenCode's plugin does the same: it maps OpenCode's
+there is nothing to keep in sync. Plain Pi loads the same shim unchanged, since Pi's
+extension API has the same events. OpenCode's plugin does the same: it maps OpenCode's
 events onto those scripts, which ship inside its npm package.
 
 </details>
@@ -125,17 +126,17 @@ rest of the walkthrough.
 Every harness reads and writes the same `.claude/throughline/` data format, so a
 project's history stays readable and continuable no matter which one you install into.
 Claude Code has the most native integration (it binds into Claude's own memory
-system); Codex CLI, OpenCode, and OMP all get full automatic capture through their
+system); Codex CLI, OpenCode, OMP, and Pi all get full automatic capture through their
 own hook/plugin APIs (Hermes Agent too, see [docs/INSTALL.md#hermes-agent](docs/INSTALL.md#hermes-agent)). Capabilities differ in the details below - see the table for the
 honest comparison, then jump to the section for your harness.
 
-| | [Claude Code](#claude-code) | [Codex CLI](#codex-cli) | [OpenCode](#opencode) | [OMP](#omp) | [Hermes](docs/INSTALL.md#hermes-agent) | [npx skills](#npx-skills) |
-|---|---|---|---|---|---|---|
-| Skills (`handoff`, `onboard`, `consolidate`, `consolidate-memory`) | yes | yes | separate install (see below - broadly auto-discovered) | yes (auto-discovered) | yes (registered as `throughline:<name>`) | yes |
-| Automatic capture | yes - 5 hooks | yes - 5 hooks, one-time trust step (see below) | yes - 5 hooks | yes - 6 events (compaction is 2 events, not 1) | yes - 6 hooks, git repos only | no |
-| Compaction survival | yes | yes | yes | yes | yes | no |
-| Native memory binding | yes (Claude's `/memory`) | no | no | no | no | no |
-| Requires `jq` | yes | yes | yes | yes | yes | n/a - skills only |
+| | [Claude Code](#claude-code) | [Codex CLI](#codex-cli) | [OpenCode](#opencode) | [OMP](#omp) | [Pi](#pi) | [Hermes](docs/INSTALL.md#hermes-agent) | [npx skills](#npx-skills) |
+|---|---|---|---|---|---|---|---|
+| Skills (`handoff`, `onboard`, `consolidate`, `consolidate-memory`) | yes | yes | separate install (see below - broadly auto-discovered) | yes (auto-discovered) | yes (from the package) | yes (registered as `throughline:<name>`) | yes |
+| Automatic capture | yes - 5 hooks | yes - 5 hooks, one-time trust step (see below) | yes - 5 hooks | yes - 6 events (compaction is 2 events, not 1) | yes - same 6 events as OMP, `pi` CLI only | yes - 6 hooks, git repos only | no |
+| Compaction survival | yes | yes | yes | yes | yes | yes | no |
+| Native memory binding | yes (Claude's `/memory`) | no | no | no | no | no | no |
+| Requires `jq` | yes | yes | yes | yes | yes | yes | n/a - skills only |
 
 ### Claude Code
 
@@ -179,6 +180,17 @@ omp plugin link .
 Requires `git`, `jq`, and [Bun](https://bun.sh) on your `PATH` (OMP's own runtime).
 Restart your OMP session afterward. See
 [docs/INSTALL.md](docs/INSTALL.md#omp) for what the link install gives you.
+
+### Pi
+
+```sh
+pi install git:github.com/dynamic/throughline
+```
+
+Gives the capture hooks and the skills in one step. Requires `git` and `jq` on your
+`PATH`. Start a new `pi` session afterward. `pi remove git:github.com/dynamic/throughline`
+uninstalls. See [docs/INSTALL.md](docs/INSTALL.md#pi) for updating and the local-path
+install.
 
 ### npx skills
 

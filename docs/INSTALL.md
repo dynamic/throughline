@@ -22,7 +22,7 @@ silently.
 memory system of its own (`/memory`, backed by `MEMORY.md`) - the session-start
 injection above complements that auto-load with project-level state, and the
 `handoff`/`consolidate-memory` skills promote genuinely durable facts into it.
-Codex, OpenCode, and OMP have no throughline binding into their own memory system
+Codex, OpenCode, OMP, and Pi have no throughline binding into their own memory system
 today (OMP has its own native memory tools, but throughline doesn't integrate with
 them yet).
 
@@ -246,6 +246,58 @@ A marketplace install is addressed by its marketplace id, so it uninstalls with
 **Do not use both install methods on the same machine.** The link and the
 marketplace snapshot are different files on disk, so OMP would register the hook
 shim twice and every capture point would fire twice per event. Pick one.
+
+## Pi
+
+```sh
+pi install git:github.com/dynamic/throughline
+```
+
+This is plain Pi, the `pi` command (`@earendil-works/pi-coding-agent`). Pi clones the
+repo into its own package directory and records it in `~/.pi/agent/settings.json`
+under `packages`. Start a new `pi` session afterward. Add `-l` to install for the
+current project only (`.pi/settings.json`), which Pi loads once the project is trusted.
+
+**Requirements:** `git` and `jq` on your `PATH`. Pi runs the shim itself, so no Bun.
+
+**What you get:** the 4 skills and all 5 capture points. The root `package.json`
+carries a `pi` key that names `hooks/post/throughline.ts` as the extension and
+`skills/` as the skills directory, so one install gives both. The extension is the
+same shim OMP loads: Pi's extension API has the same six events (`session_start`,
+`before_agent_start`, `tool_result`, `session_before_compact`, `session_compact`,
+`session_shutdown`), and each handler shells out to the same `hooks/*.sh` scripts.
+OMP reads its own `omp` key ahead of `pi`, so the `pi` key never makes OMP load the
+shim a second time.
+
+Capture covers the `pi` CLI, interactive or headless (`pi -p`). Pi agents hosted by
+Buzz run on Pi durable in their own Node host, which does not load Pi extensions, so
+those sessions are not captured.
+
+**Updating.** `pi update git:github.com/dynamic/throughline` updates this package;
+`pi update --extensions` updates every installed package. A bare `pi update` updates
+Pi itself, not packages.
+
+**Uninstalling.** `pi remove git:github.com/dynamic/throughline` (alias
+`pi uninstall`) removes the package and its settings entry. Running `pi install`
+again with the same source is a no-op: Pi identifies a git package by its repository
+URL, so it never adds a second entry.
+
+**Local checkout (alternative).** To run from a checkout you edit:
+
+```sh
+git clone https://github.com/dynamic/throughline && cd throughline
+pi install "$PWD"
+```
+
+Pi loads a local path in place without copying it, so `git pull` is the update step.
+Remove it with `pi remove` and the same path.
+
+**Remove any wrapper first.** A file in `~/.pi/agent/extensions/` that re-exports the
+shim (`export { default } from "<checkout>/hooks/post/throughline.ts";`) loads it a
+second time alongside the package, and every prompt and action is then captured twice.
+Delete the wrapper when you install the package. The same goes for skills: the package
+already includes them, so skip `npx skills add dynamic/throughline -a pi` when the
+package is installed.
 
 ## Hermes Agent
 
