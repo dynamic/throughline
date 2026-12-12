@@ -2370,16 +2370,22 @@ eq "root package.json carries the omp manifest name" "$(jq -r '.omp.name // empt
 eq "skills/ beside the OMP manifest holds 4 skills" "$(find "$ROOT/skills" -name SKILL.md | wc -l | tr -d ' ')" "4"
 present "OMP hook shim beside the OMP manifest" "$ROOT/hooks/post/throughline.ts"
 
+# --- Pi manifest (issue #240) ------------------------------------------------------
+# Plain Pi loads only what the `pi` key lists. OMP reads `omp ?? pi`, so both keys
+# can sit in one package.json without OMP loading the shim twice.
+eq "root package.json pi manifest loads the hook shim" "$(jq -r '.pi.extensions | join(",")' "$ROOT/package.json")" "./hooks/post/throughline.ts"
+eq "root package.json pi manifest loads skills/" "$(jq -r '.pi.skills | join(",")' "$ROOT/package.json")" "./skills"
+
 # --- shared check scripts (issues #205, #206) -----------------------------------
 # CI and local-ci both call scripts/check-*.sh, so these prove each gate can fail.
 # The manifest fixture copies only what check-manifests.sh reads.
 mf_fixture() {
   mf_root="$WORK/manifests/$1"
-  mkdir -p "$mf_root/hooks" "$mf_root/.claude-plugin" "$mf_root/.codex-plugin" \
+  mkdir -p "$mf_root/hooks/post" "$mf_root/skills" "$mf_root/.claude-plugin" "$mf_root/.codex-plugin" \
     "$mf_root/.agents/plugins" "$mf_root/.opencode-plugin" "$mf_root/.omp-plugin"
   for f in hooks/hooks.json .claude-plugin/plugin.json .claude-plugin/marketplace.json \
     .codex-plugin/plugin.json .agents/plugins/marketplace.json .opencode-plugin/package.json \
-    package.json .omp-plugin/package.json plugin.yaml CHANGELOG.md; do
+    package.json .omp-plugin/package.json plugin.yaml CHANGELOG.md hooks/post/throughline.ts; do
     cp "$ROOT/$f" "$mf_root/$f" || bad "manifest fixture copy failed: $f"
   done
 }
@@ -2407,6 +2413,17 @@ printf '# Changelog\n\n## [Unreleased]\n\n- x\n\n## [0.0.2] - 2026-01-01\n\n- y\
 MF_OUT=$(mf_run "$WORK/manifests/released"); MF_RC=$?
 eq "check-manifests: [Unreleased] on top but no heading for the manifest version exits non-zero" "$MF_RC" "1"
 has "check-manifests: the released-heading failure says which heading" "$MF_OUT" "first released heading is [0.0.2]"
+
+mf_fixture pimissing
+jq '.pi.extensions = ["./hooks/post/gone.ts"]' "$ROOT/package.json" > "$WORK/manifests/pimissing/package.json"
+MF_OUT=$(mf_run "$WORK/manifests/pimissing"); MF_RC=$?
+eq "check-manifests: a pi extension path that is not a file exits non-zero" "$MF_RC" "1"
+has "check-manifests: the pi failure names the missing path" "$MF_OUT" "./hooks/post/gone.ts"
+
+mf_fixture nopi
+jq 'del(.pi)' "$ROOT/package.json" > "$WORK/manifests/nopi/package.json"
+MF_OUT=$(mf_run "$WORK/manifests/nopi"); MF_RC=$?
+eq "check-manifests: a package.json without the pi key exits non-zero" "$MF_RC" "1"
 
 mf_fixture badjson
 printf '{' > "$WORK/manifests/badjson/.claude-plugin/plugin.json"

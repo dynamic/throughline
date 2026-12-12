@@ -6,6 +6,11 @@ All notable changes to throughline are documented here. Format loosely follows
 ## [Unreleased]
 
 ### Added
+- Plain Pi (the `pi` command) as a supported harness: `pi install
+  git:github.com/dynamic/throughline` loads the capture hooks and the skills in one step.
+  The root `package.json` gains a `pi` key naming the existing OMP shim and `skills/`;
+  OMP reads its `omp` key first, so it does not load the shim twice.
+  `scripts/check-manifests.sh` fails when a path the `pi` key lists is gone. #240.
 - `handoff` step 9: an optional reflection at the end of a handoff that backs every item
   with evidence, routes it to the skill, tool or instructions file that owns it, and acts
   only on a yes for that item. `THROUGHLINE_REFLECT=ask|always|off` (default `ask`); the

@@ -23,6 +23,19 @@ jq -e '.name and .version' .codex-plugin/plugin.json >/dev/null 2>&1 || bad ".co
 jq -e '.plugins' .agents/plugins/marketplace.json >/dev/null 2>&1 || bad ".agents/plugins/marketplace.json: missing .plugins"
 jq -e '.name and .version and .omp' package.json >/dev/null 2>&1 || bad "package.json: missing .name, .version or .omp"
 grep -q '^version: ' plugin.yaml || bad "plugin.yaml: missing a 'version:' line"
+# Pi loads only what the `pi` key lists, so a listed path that is gone means a
+# `pi install` that silently captures nothing. OMP reads `omp ?? pi`, so the
+# `omp` key above keeps OMP from loading the shim a second time through `pi`.
+if jq -e '(.pi.extensions | type == "array" and length > 0) and (.pi.skills | type == "array" and length > 0)' package.json >/dev/null 2>&1; then
+  for p in $(jq -r '.pi.extensions[]' package.json); do
+    [ -f "$p" ] || bad "package.json: pi.extensions lists $p, which is not a file"
+  done
+  for p in $(jq -r '.pi.skills[]' package.json); do
+    [ -d "$p" ] || bad "package.json: pi.skills lists $p, which is not a directory"
+  done
+else
+  bad "package.json: missing .pi.extensions or .pi.skills"
+fi
 
 # 2. Every manifest declares the same version.
 c=$(jq -r .version .claude-plugin/plugin.json 2>/dev/null)
