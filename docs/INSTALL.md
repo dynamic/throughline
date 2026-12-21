@@ -54,7 +54,7 @@ the identical hook scripts. Without `jq`, capture cannot run. Works in Codex CLI
 Codex Desktop.
 
 **What you get:** the 4 skills plus all 5 hooks, reading and writing the same
-`.claude/throughline/` data format Claude Code, OpenCode, and OMP use - so a
+`.claude/throughline/` data format Claude Code, OpenCode, OMP, and Pi use - so a
 project's history is readable and continuable from any of them.
 
 **The one-time trust step.** Codex gates hook execution behind a one-time trust
@@ -257,6 +257,10 @@ This is plain Pi, the `pi` command (`@earendil-works/pi-coding-agent`). Pi clone
 repo into its own package directory and records it in `~/.pi/agent/settings.json`
 under `packages`. Start a new `pi` session afterward. Add `-l` to install for the
 current project only (`.pi/settings.json`), which Pi loads once the project is trusted.
+For a user-level install, `pi list` shows the package under "User packages", and
+`session-onboard.sh --doctor` lists it as `pi: <version> (git:github.com/dynamic/throughline)`.
+Both read the agent directory Pi uses, so a `PI_CODING_AGENT_DIR` override applies to
+them too. `--doctor` does not read a project's `.pi/settings.json`.
 
 **Requirements:** `git` and `jq` on your `PATH`. Pi runs the shim itself, so no Bun.
 
@@ -291,6 +295,12 @@ pi install "$PWD"
 
 Pi loads a local path in place without copying it, so `git pull` is the update step.
 Remove it with `pi remove` and the same path.
+
+**Install one source, not both.** Pi identifies a git package by its repository URL
+and a local package by its path, so the git source and a local checkout are two
+separate packages to Pi. With both installed, Pi loads the shim twice and every
+prompt and action is captured twice. `--doctor` lists each Pi install on its own line,
+so two `pi:` lines mean both are installed; remove one with `pi remove`.
 
 **Remove any wrapper first.** A file in `~/.pi/agent/extensions/` that re-exports the
 shim (`export { default } from "<checkout>/hooks/post/throughline.ts";`) loads it a
