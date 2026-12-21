@@ -1,5 +1,9 @@
 /**
- * throughline — OMP (Oh My Pi) hook shim.
+ * throughline — OMP (Oh My Pi) and Pi hook shim.
+ *
+ * Plain Pi loads this file via the root `package.json`'s `pi` key
+ * (`pi install git:github.com/dynamic/throughline`), which lists this shim
+ * under `pi.extensions` alongside the repo's skills.
  *
  * OMP discovers this file two ways, both feeding the same physical file so
  * there is nothing to keep in sync:
@@ -11,7 +15,7 @@
  *     `claude-plugins` discovery provider) — meaning anyone who already has
  *     throughline installed as a Claude Code plugin gets this for free.
  *
- * OMP's extension/hook events are in-process TypeScript callbacks, not
+ * Pi's and OMP's extension/hook events are in-process TypeScript callbacks, not
  * subprocess invocations like Claude Code/Codex CLI's hooks.json. Rather
  * than reimplementing session-capture.sh's capture/redaction logic in
  * TypeScript (the approach `.opencode-plugin` took, which shipped two
@@ -206,9 +210,16 @@ export default function throughline(pi: {
 
 	pi.on(
 		"session_shutdown",
-		safe(async (_event, ctx) => {
+		safe(async (event, ctx) => {
+			// session_shutdown's reason is "quit" | "reload" | "new" | "resume" |
+			// "fork" (Pi's extension docs). A mid-session /reload fires it with
+			// reason "reload" while the session continues, so stamping a
+			// session-ended marker there would be wrong - skip it. Other
+			// reasons pass through to session-flush.sh's own `// "end"` fallback.
+			const e = event as { reason?: string } | null;
+			if (e?.reason === "reload") return;
 			const c = ctx as MinimalContext;
-			await runHook("session-flush.sh", { session_id: c.sessionManager.getSessionId(), reason: "end" }, c.cwd);
+			await runHook("session-flush.sh", { session_id: c.sessionManager.getSessionId(), reason: e?.reason ?? "end" }, c.cwd);
 		}),
 	);
 }
