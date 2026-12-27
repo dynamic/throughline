@@ -32,15 +32,19 @@ if jq -e '(.pi.extensions | type == "array" and length > 0) and (.pi.skills | ty
   # bash-only. Only literal paths are supported - each listed path is used
   # verbatim, no globbing or expansion.
   pi_list=$(mktemp) || exit 1
+  # jq on Windows ends each line with CRLF; strip the CR from every path.
+  cr=$(printf '\r')
   trap 'rm -f "$pi_list"' EXIT HUP INT TERM
   jq -r '.pi.extensions[]' package.json > "$pi_list" && [ -s "$pi_list" ] ||
     bad "package.json: could not list pi.extensions"
   while IFS= read -r p; do
+    p=${p%"$cr"}
     [ -f "$p" ] || bad "package.json: pi.extensions lists $p, which is not a file"
   done < "$pi_list"
   jq -r '.pi.skills[]' package.json > "$pi_list" && [ -s "$pi_list" ] ||
     bad "package.json: could not list pi.skills"
   while IFS= read -r p; do
+    p=${p%"$cr"}
     [ -d "$p" ] || bad "package.json: pi.skills lists $p, which is not a directory"
   done < "$pi_list"
 else
