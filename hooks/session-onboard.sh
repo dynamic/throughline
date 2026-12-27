@@ -123,7 +123,7 @@ if [ "${1:-}" = "--doctor" ]; then
   _tl_json_ver() {
     [ -r "$1" ] || return 0
     if tl_have_jq; then
-      jq -r '.version // empty' "$1" 2>/dev/null
+      jq -r '.version // empty' "$1" 2>/dev/null | tr -d '\r'
     else
       sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1
     fi
@@ -242,7 +242,7 @@ EOF
       grep -q 'throughline' "$_tl_pa/settings.json" 2>/dev/null \
         && _tl_note "pi" "installed, version not read (jq missing)"
     else
-      _tl_rows=$(jq -r '.packages // [] | .[] | if type == "object" then .source // empty else . end | select(type == "string")' "$_tl_pa/settings.json" 2>/dev/null)
+      _tl_rows=$(jq -r '.packages // [] | .[] | if type == "object" then .source // empty else . end | select(type == "string")' "$_tl_pa/settings.json" 2>/dev/null | tr -d '\r')
       while IFS= read -r _tl_s; do
         case "$_tl_s" in
           npm:*) continue ;;
@@ -263,7 +263,7 @@ EOF
           *)
             case "$_tl_s" in /*) _tl_lp=$_tl_s ;; *) _tl_lp="$_tl_pa/$_tl_s" ;; esac
             [ -r "$_tl_lp/package.json" ] || continue
-            [ "$(jq -r '.name // empty' "$_tl_lp/package.json" 2>/dev/null)" = "@dynamicagency/throughline" ] || continue
+            [ "$(jq -r '.name // empty' "$_tl_lp/package.json" 2>/dev/null | tr -d '\r')" = "@dynamicagency/throughline" ] || continue
             _tl_ver "pi" "$(_tl_json_ver "$_tl_lp/package.json")" "local -> $(cd -P -- "$_tl_lp" 2>/dev/null && pwd)"
             ;;
         esac
