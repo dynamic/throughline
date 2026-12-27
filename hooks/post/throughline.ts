@@ -215,7 +215,8 @@ export default function throughline(pi: {
 			// "fork" (Pi's extension docs). A mid-session /reload fires it with
 			// reason "reload" while the session continues, so stamping a
 			// session-ended marker there would be wrong - skip it. Other
-			// reasons pass through to session-flush.sh's own `// "end"` fallback.
+			// reasons are passed through as they are; a missing reason
+			// defaults to "end".
 			const e = event as { reason?: string } | null;
 			if (e?.reason === "reload") return;
 			const c = ctx as MinimalContext;

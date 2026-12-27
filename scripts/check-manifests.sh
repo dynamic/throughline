@@ -33,11 +33,13 @@ if jq -e '(.pi.extensions | type == "array" and length > 0) and (.pi.skills | ty
   # verbatim, no globbing or expansion.
   pi_list=$(mktemp) || exit 1
   trap 'rm -f "$pi_list"' EXIT HUP INT TERM
-  jq -r '.pi.extensions[]' package.json > "$pi_list"
+  jq -r '.pi.extensions[]' package.json > "$pi_list" && [ -s "$pi_list" ] ||
+    bad "package.json: could not list pi.extensions"
   while IFS= read -r p; do
     [ -f "$p" ] || bad "package.json: pi.extensions lists $p, which is not a file"
   done < "$pi_list"
-  jq -r '.pi.skills[]' package.json > "$pi_list"
+  jq -r '.pi.skills[]' package.json > "$pi_list" && [ -s "$pi_list" ] ||
+    bad "package.json: could not list pi.skills"
   while IFS= read -r p; do
     [ -d "$p" ] || bad "package.json: pi.skills lists $p, which is not a directory"
   done < "$pi_list"
