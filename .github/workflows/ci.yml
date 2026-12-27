@@ -86,7 +86,8 @@ jobs:
   # The Pi harness leg (issue #242): a real Pi, installed from npm, loads this
   # checkout through `pi install` and runs one session against a scripted model,
   # so it spends no tokens and needs no secrets. Pi is pinned because the stub
-  # model uses pi-ai's faux provider, which Pi does not document; bump the pin
+  # model uses pi-ai's faux test provider, a library test helper outside Pi's
+  # CLI and extension docs that may change between releases; bump the pin
   # after the leg passes on the new version.
   pi-harness:
     runs-on: ubuntu-latest

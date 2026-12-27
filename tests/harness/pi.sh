@@ -28,6 +28,8 @@ ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }
 bad()  { FAIL=$((FAIL + 1)); echo "  FAIL $1"; [ -n "${2:-}" ] && printf '%s\n' "$2" | sed 's/^/       /'; }
 has()  { case "$2" in *"$3"*) ok "$1" ;; *) bad "$1" "missing: $3
 got: $2" ;; esac; }
+eq()   { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "expected: $3
+got: $2"; fi; }
 lacks() { case "$2" in *"$3"*) bad "$1" "unexpected: $3
 got: $2" ;; *) ok "$1" ;; esac; }
 
@@ -43,8 +45,14 @@ command -v jq >/dev/null 2>&1 || { echo "FAIL: jq is required" >&2; exit 1; }
 command -v git >/dev/null 2>&1 || { echo "FAIL: git is required" >&2; exit 1; }
 
 T=$(mktemp -d 2>/dev/null || mktemp -d -t tl-pi-leg)
+# An empty T would make `cd -P -- ""` succeed under dash and point every path,
+# and the cleanup trap, at the current directory.
+[ -n "$T" ] && [ -d "$T" ] || { echo "FAIL: mktemp -d failed" >&2; exit 1; }
 T=$(cd -P -- "$T" && pwd)
-trap 'rm -rf "$T"' EXIT INT TERM
+[ -n "$T" ] && [ -d "$T" ] || { echo "FAIL: could not resolve the temp root" >&2; exit 1; }
+trap 'rm -rf "$T"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Nothing from the calling session may leak in: the shim passes the whole
 # environment to the hook scripts, and this leg can itself run inside a
@@ -74,7 +82,7 @@ pi install "$ROOT" >"$T/install.out" 2>&1
 INST=$?
 if [ "$INST" -eq 0 ]; then ok "pi install <checkout> exits 0"; else bad "pi install <checkout> exits 0" "$(cat "$T/install.out")"; fi
 PKGS=$(jq -r '.packages // [] | length' "$PI_CODING_AGENT_DIR/settings.json" 2>/dev/null)
-has "the agent dir's settings.json lists one package" "packages=$PKGS" "packages=1"
+eq "the agent dir's settings.json lists one package" "packages=$PKGS" "packages=1"
 
 # 2. --doctor reads Pi's real on-disk record.
 fixture "$T/repo"
@@ -90,7 +98,7 @@ has "buffer has the prompt line" "$BUF" "**prompt** run echo throughline-probe a
 has "buffer has the bash line" "$(printf '%s\n' "$BUF" | grep '\*\*bash\*\*')" "echo throughline-probe"
 has "buffer ends with a session-ended stamp" "$(printf '%s\n' "$BUF" | tail -n 1)" "<!-- session-ended "
 NBASH=$(printf '%s\n' "$BUF" | grep -c '\*\*bash\*\*')
-has "the bash call is captured once (the shim loaded once)" "count=$NBASH" "count=1"
+eq "the bash call is captured once (the shim loaded once)" "count=$NBASH" "count=1"
 
 # 4. Remove, then confirm a new session captures nothing.
 pi remove "$ROOT" >"$T/remove.out" 2>&1

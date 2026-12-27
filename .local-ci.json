@@ -2,7 +2,7 @@
   "checks": [
     {
       "label": "shellcheck",
-      "run": "shellcheck -s sh hooks/*.sh tests/*.sh scripts/*.sh"
+      "run": "shellcheck -s sh hooks/*.sh tests/*.sh tests/harness/*.sh scripts/*.sh"
     },
     {
       "label": "manifests and versions",
