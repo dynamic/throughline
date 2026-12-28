@@ -1773,13 +1773,21 @@ if ! is_windows; then
   ln -s "$DVH/checkout" "$DVH/.omp/plugins/node_modules/@dynamicagency/throughline" 2>/dev/null
 fi
 printf 'name: throughline\nversion: %s\n' "$DV_SELF" > "$DVH/.hermes/plugins/throughline/plugin.yaml"
-DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; HOME="$DVH" sh "$H/session-onboard.sh" --doctor) )
+# Pi (issue #242): a git source cloned under the agent dir, a local source given
+# relative to the agent dir, and an unrelated package that must not be reported.
+mkdir -p "$DVH/.pi/agent/git/github.com/dynamic/throughline"
+printf '{"packages":["git:github.com/dynamic/throughline@main",{"source":"../../checkout"},"npm:@example/pi-tools"]}\n' > "$DVH/.pi/agent/settings.json"
+printf '{"name":"@dynamicagency/throughline","version":"%s"}\n' "$DV_SELF" > "$DVH/.pi/agent/git/github.com/dynamic/throughline/package.json"
+DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR PI_CODING_AGENT_DIR; HOME="$DVH" sh "$H/session-onboard.sh" --doctor) )
 has "doctor names its own version" "$DV" "installed versions (this doctor: $DV_SELF)"
 has "doctor flags the stale Claude Code install" "$(printf '%s\n' "$DV" | grep 'claude code:')" "0.0.9 (user)  OLDER than $DV_SELF"
 has "doctor reports the numerically newest Codex cache version, flagged stale" "$(printf '%s\n' "$DV" | grep 'codex:')" "0.10.0  OLDER than $DV_SELF"
 has "doctor reports the current OpenCode install by spec" "$(printf '%s\n' "$DV" | grep 'opencode:')" "$DV_SELF (@dynamicagency/throughline-opencode@latest)"
 has "doctor reports the current Hermes install" "$(printf '%s\n' "$DV" | grep 'hermes:')" "$DV_SELF"
 eq "doctor flags exactly the two stale installs" "$(printf '%s\n' "$DV" | grep -c 'OLDER than')" "2"
+has "doctor reports a Pi git install from its clone" "$(printf '%s\n' "$DV" | grep 'pi:' | grep 'git:')" "$DV_SELF (git:github.com/dynamic/throughline@main)"
+has "doctor reports a Pi local install with its resolved path" "$(printf '%s\n' "$DV" | grep 'pi:' | grep 'local')" "$DV_SELF (local -> "
+eq "doctor lists the Pi git and local installs on separate lines, nothing else" "$(printf '%s\n' "$DV" | grep -c '  pi:')" "2"
 eq "doctor ignores other plugins in installed_plugins.json" "$(printf '%s\n' "$DV" | grep -c 'claude code:')" "1"
 if is_windows; then
   ok "doctor reads an OMP link install's version from the checkout (skipped: Git Bash ln -s may copy)"
@@ -1792,20 +1800,36 @@ DVH2="$WORK/doctor-home-2"
 mkdir -p "$DVH2/.omp/plugins/node_modules/@dynamicagency" "$DVH2/.cache/opencode/packages/@dynamicagency/throughline-opencode/node_modules/@dynamicagency/throughline-opencode"
 printf '{"version":2,"plugins":{"throughline@throughline":[{"scope":"user","version":"0.0.4"}]}}\n' > "$DVH2/.omp/plugins/installed_plugins.json"
 printf '{"name":"@dynamicagency/throughline-opencode","version":"0.0.5"}\n' > "$DVH2/.cache/opencode/packages/@dynamicagency/throughline-opencode/node_modules/@dynamicagency/throughline-opencode/package.json"
-DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; HOME="$DVH2" sh "$H/session-onboard.sh" --doctor) )
+# A Pi agent dir named by PI_CODING_AGENT_DIR, holding a stale git clone and a
+# git source Pi has not cloned yet.
+mkdir -p "$DVH2/pi-agent/git/github.com/dynamic/throughline"
+printf '{"packages":["https://github.com/dynamic/throughline.git","git:git@github.com:dynamic/throughline-fork@v1"]}\n' > "$DVH2/pi-agent/settings.json"
+printf '{"name":"@dynamicagency/throughline","version":"0.0.6"}\n' > "$DVH2/pi-agent/git/github.com/dynamic/throughline/package.json"
+DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; PI_CODING_AGENT_DIR="$DVH2/pi-agent" HOME="$DVH2" sh "$H/session-onboard.sh" --doctor) )
+has "doctor reads Pi's agent dir from PI_CODING_AGENT_DIR and flags a stale clone" "$DV" "0.0.6 (https://github.com/dynamic/throughline.git)  OLDER than $DV_SELF"
+has "doctor reports a Pi git source with no clone" "$DV" "git:git@github.com:dynamic/throughline-fork@v1 configured, not cloned yet"
+# A lone local source whose path does not contain the word "throughline".
+mkdir -p "$DVH2/pi-agent-2" "$DVH2/src/tl"
+printf '{"packages":["../src/tl"]}\n' > "$DVH2/pi-agent-2/settings.json"
+printf '{"name":"@dynamicagency/throughline","version":"%s"}\n' "$DV_SELF" > "$DVH2/src/tl/package.json"
+DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; PI_CODING_AGENT_DIR="$DVH2/pi-agent-2" HOME="$DVH2" sh "$H/session-onboard.sh" --doctor) )
+has "doctor finds a Pi local install by package name, not by path" "$(printf '%s\n' "$DV" | grep '  pi:')" "$DV_SELF (local -> "
+DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; PI_CODING_AGENT_DIR="$DVH2/pi-agent" HOME="$DVH2" PATH="$STUB" sh "$H/session-onboard.sh" --doctor) )
+has "doctor without jq says a Pi install was not read" "$(printf '%s\n' "$DV" | grep '  pi:')" "version not read (jq missing)"
+DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR PI_CODING_AGENT_DIR; HOME="$DVH2" sh "$H/session-onboard.sh" --doctor) )
 has "doctor reports an OMP marketplace install from OMP's installed_plugins.json" "$(printf '%s\n' "$DV" | grep 'omp:')" "0.0.4 (marketplace)  OLDER than $DV_SELF"
 if is_windows; then
   ok "doctor reports a broken OMP link (skipped: Git Bash ln -s may copy)"
 else
   ln -s "$DVH2/gone" "$DVH2/.omp/plugins/node_modules/@dynamicagency/throughline" 2>/dev/null
-  DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; HOME="$DVH2" sh "$H/session-onboard.sh" --doctor) )
+  DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR PI_CODING_AGENT_DIR; HOME="$DVH2" sh "$H/session-onboard.sh" --doctor) )
   has "doctor reports a broken OMP link as broken, not with a borrowed version" "$DV" "link broken: "
 fi
-DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; HOME="$DVH2" PATH="$STUB" sh "$H/session-onboard.sh" --doctor) )
+DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR PI_CODING_AGENT_DIR; HOME="$DVH2" PATH="$STUB" sh "$H/session-onboard.sh" --doctor) )
 has "doctor without jq still reads a package.json version" "$(printf '%s\n' "$DV" | grep 'opencode:')" "0.0.5 (@dynamicagency/throughline-opencode)"
 has "doctor without jq says a registry install was not read" "$(printf '%s\n' "$DV" | grep 'omp:')" "version not read (jq missing)"
 mkdir -p "$WORK/doctor-empty-home"
-DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR; HOME="$WORK/doctor-empty-home" sh "$H/session-onboard.sh" --doctor) )
+DV=$( (unset CODEX_HOME HERMES_HOME XDG_CACHE_HOME CLAUDE_CONFIG_DIR PI_CODING_AGENT_DIR; HOME="$WORK/doctor-empty-home" sh "$H/session-onboard.sh" --doctor) )
 has "doctor with no harness installs says none found" "$DV" "  none found"
 
 # 13. capture breadcrumbs a swallowed write failure and onboard surfaces it.

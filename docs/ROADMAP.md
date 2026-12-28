@@ -56,6 +56,11 @@ Security fixes, operator visibility, and the guards later work depends on.
 - **Harness testing.**
   - #196 (runner and nightly workflow) and #197 (recorded payloads replayed per PR).
   - Legs: Claude Code #198, Codex #199, OpenCode #200, OMP #201, Hermes #202.
+  - The Pi leg exists: `tests/harness/pi.sh` (#242). It runs in CI on every pull
+    request, in the `pi-harness` job, because a scripted model (pi-ai's faux
+    provider) stands in for a real one: no API key, no tokens. Pi is pinned to an
+    exact version there, since the faux provider is a pi-ai test helper outside
+    Pi's CLI and extension docs and may change between releases.
   - #203 is the install-channel smoke test.
   - #204 is the compatibility matrix, started once the Claude Code, Codex and
     OpenCode legs exist.

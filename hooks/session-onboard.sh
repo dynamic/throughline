@@ -123,7 +123,7 @@ if [ "${1:-}" = "--doctor" ]; then
   _tl_json_ver() {
     [ -r "$1" ] || return 0
     if tl_have_jq; then
-      jq -r '.version // empty' "$1" 2>/dev/null
+      jq -r '.version // empty' "$1" 2>/dev/null | tr -d '\r'
     else
       sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1
     fi
@@ -229,6 +229,49 @@ EOF
     fi
   fi
   _tl_registry "omp" "$_tl_om/installed_plugins.json" "marketplace"
+  # Pi records each package in its agent dir's settings.json, as a string source
+  # or an object with a `source`. A git source is cloned under <agent-dir>/git/
+  # <host>/<path>; a local source is a path, relative to the agent dir when not
+  # absolute, that Pi loads in place. Each is a separate line, because having
+  # both loads the shim twice (INSTALL.md warns against it).
+  _tl_pa="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+  # A local source's path need not contain "throughline", so the jq path reads
+  # every entry; the jq-missing path can only look for the word.
+  if [ -f "$_tl_pa/settings.json" ]; then
+    if ! tl_have_jq; then
+      grep -q 'throughline' "$_tl_pa/settings.json" 2>/dev/null \
+        && _tl_note "pi" "installed, version not read (jq missing)"
+    else
+      _tl_rows=$(jq -r '.packages // [] | .[] | if type == "object" then .source // empty else . end | select(type == "string")' "$_tl_pa/settings.json" 2>/dev/null | tr -d '\r')
+      while IFS= read -r _tl_s; do
+        case "$_tl_s" in
+          npm:*) continue ;;
+          git:*|http://*|https://*|ssh://*)
+            case "$_tl_s" in *throughline*) ;; *) continue ;; esac
+            _tl_g=${_tl_s#git:}; _tl_g=${_tl_g#*://}; _tl_g=${_tl_g#git@}
+            _tl_g=$(printf '%s' "$_tl_g" | tr ':' '/')
+            # A ref (`@v1`) follows the last path segment; drop it and `.git`.
+            case "${_tl_g##*/}" in *@*) _tl_g=${_tl_g%@*} ;; esac
+            _tl_g=${_tl_g%.git}
+            if [ -r "$_tl_pa/git/$_tl_g/package.json" ]; then
+              _tl_ver "pi" "$(_tl_json_ver "$_tl_pa/git/$_tl_g/package.json")" "$_tl_s"
+            else
+              _tl_note "pi" "$_tl_s configured, not cloned yet"
+            fi
+            ;;
+          '') ;;
+          *)
+            case "$_tl_s" in /*) _tl_lp=$_tl_s ;; *) _tl_lp="$_tl_pa/$_tl_s" ;; esac
+            [ -r "$_tl_lp/package.json" ] || continue
+            [ "$(jq -r '.name // empty' "$_tl_lp/package.json" 2>/dev/null | tr -d '\r')" = "@dynamicagency/throughline" ] || continue
+            _tl_ver "pi" "$(_tl_json_ver "$_tl_lp/package.json")" "local -> $(cd -P -- "$_tl_lp" 2>/dev/null && pwd)"
+            ;;
+        esac
+      done <<EOF
+$_tl_rows
+EOF
+    fi
+  fi
   _tl_ver "hermes" "$(_tl_yaml_ver "${HERMES_HOME:-$HOME/.hermes}/plugins/throughline/plugin.yaml")"
 
   echo

@@ -34,7 +34,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Lint shell scripts (Linux)
         if: runner.os == 'Linux'
-        run: shellcheck -s sh hooks/*.sh tests/*.sh scripts/*.sh
+        run: shellcheck -s sh hooks/*.sh tests/*.sh tests/harness/*.sh scripts/*.sh
       # The manifest and typography gates live in scripts/ so CI and
       # .local-ci.json call the same code (issues #205-#207).
       - name: Manifests and versions (Linux)
@@ -82,6 +82,27 @@ jobs:
         run: bun run typecheck
       - name: Run tests
         run: bun test
+
+  # The Pi harness leg (issue #242): a real Pi, installed from npm, loads this
+  # checkout through `pi install` and runs one session against a scripted model,
+  # so it spends no tokens and needs no secrets. Pi is pinned because the stub
+  # model uses pi-ai's faux test provider, a library test helper outside Pi's
+  # CLI and extension docs that may change between releases; bump the pin
+  # after the leg passes on the new version.
+  pi-harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Pi
+        run: npm install -g @earendil-works/pi-coding-agent@1.10.0
+      - name: Run the Pi leg
+        env:
+          THROUGHLINE_PI_LEG_REQUIRED: "1"
+        run: sh tests/harness/pi.sh
 
   hermes-plugin:
     name: hermes plugin (${{ matrix.os }})

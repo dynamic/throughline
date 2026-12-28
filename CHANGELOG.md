@@ -11,6 +11,14 @@ All notable changes to throughline are documented here. Format loosely follows
   The root `package.json` gains a `pi` key naming the existing OMP shim and `skills/`;
   OMP reads its `omp` key first, so it does not load the shim twice.
   `scripts/check-manifests.sh` fails when a path the `pi` key lists is gone. #240.
+- `--doctor` lists each Pi package install among the harness versions: a git source
+  read from its clone under the agent dir, a local checkout with its resolved path, one
+  line each. It honors `PI_CODING_AGENT_DIR`. #242.
+- `tests/harness/pi.sh`: the Pi harness leg. It installs the checkout with `pi install`
+  into a temp agent dir, runs one `pi -p` session driven by a scripted model (pi-ai's
+  faux provider, no API key, no tokens), checks the buffer for the prompt line, the
+  bash line and the end stamp, then removes the package and checks that capture stops.
+  CI runs it on every pull request with a pinned Pi version. #242.
 - `handoff` step 9: an optional reflection at the end of a handoff that backs every item
   with evidence, routes it to the skill, tool or instructions file that owns it, and acts
   only on a yes for that item. `THROUGHLINE_REFLECT=ask|always|off` (default `ask`); the
