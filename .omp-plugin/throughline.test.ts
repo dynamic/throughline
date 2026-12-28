@@ -224,4 +224,18 @@ describe("throughline OMP shim", () => {
 		const buf = readFileSync(bufferPath(), "utf8");
 		expect(buf).toContain("<!-- session-ended");
 	});
+
+	test("session_shutdown passes Pi's reason into the end stamp", async () => {
+		await fire("before_agent_start", { type: "before_agent_start", prompt: "hi" });
+		await fire("session_shutdown", { type: "session_shutdown", reason: "quit" });
+		const buf = readFileSync(bufferPath(), "utf8");
+		expect(buf).toMatch(/<!-- session-ended [^>]*\(quit\)/);
+	});
+
+	test("session_shutdown on reload leaves the buffer unstamped", async () => {
+		await fire("before_agent_start", { type: "before_agent_start", prompt: "hi" });
+		await fire("session_shutdown", { type: "session_shutdown", reason: "reload" });
+		const buf = readFileSync(bufferPath(), "utf8");
+		expect(buf).not.toContain("<!-- session-ended");
+	});
 });

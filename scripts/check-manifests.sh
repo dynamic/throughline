@@ -27,12 +27,26 @@ grep -q '^version: ' plugin.yaml || bad "plugin.yaml: missing a 'version:' line"
 # `pi install` that silently captures nothing. OMP reads `omp ?? pi`, so the
 # `omp` key above keeps OMP from loading the shim a second time through `pi`.
 if jq -e '(.pi.extensions | type == "array" and length > 0) and (.pi.skills | type == "array" and length > 0)' package.json >/dev/null 2>&1; then
-  for p in $(jq -r '.pi.extensions[]' package.json); do
+  # POSIX while-read loop over a temp file: `for p in $(jq ...)` word-splits
+  # on whitespace and breaks paths with spaces, and process substitution is
+  # bash-only. Only literal paths are supported - each listed path is used
+  # verbatim, no globbing or expansion.
+  pi_list=$(mktemp) || exit 1
+  # jq on Windows ends each line with CRLF; strip the CR from every path.
+  cr=$(printf '\r')
+  trap 'rm -f "$pi_list"' EXIT HUP INT TERM
+  jq -r '.pi.extensions[]' package.json > "$pi_list" && [ -s "$pi_list" ] ||
+    bad "package.json: could not list pi.extensions"
+  while IFS= read -r p; do
+    p=${p%"$cr"}
     [ -f "$p" ] || bad "package.json: pi.extensions lists $p, which is not a file"
-  done
-  for p in $(jq -r '.pi.skills[]' package.json); do
+  done < "$pi_list"
+  jq -r '.pi.skills[]' package.json > "$pi_list" && [ -s "$pi_list" ] ||
+    bad "package.json: could not list pi.skills"
+  while IFS= read -r p; do
+    p=${p%"$cr"}
     [ -d "$p" ] || bad "package.json: pi.skills lists $p, which is not a directory"
-  done
+  done < "$pi_list"
 else
   bad "package.json: missing .pi.extensions or .pi.skills"
 fi
